@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Détecteur 4 gaz</title>
+<style>
+/* Plan : fond transparent (la diapositive Genially reste visible derrière), charte Fives. À gauche l'appareil, héros de la page, avec un écran LCD à segments.
+   À droite l'état en très gros, la cause, la courbe d'écart au seuil et les réglages.
+   La scène est dessinée en pixels fixes puis mise à l'échelle du cadre (iframe Genially). */
+:root{
+  --fond:#F1ECF0; --fond-2:#FFFFFF; --trait:#D8CDD7;
+  --encre:#241A27; --encre-2:#5E5261;
+  --fives:#AF007C; --boitier:#E7B042;
+  --ok:#A2C037; --vigil:#E7B042; --alarme:#F04A3E;
+  --ok-txt:#56750C; --vigil-txt:#A36800; --alarme-txt:#D4281C;
+  --sur-fond:#AF007C; --lueur:0 0 2px rgba(255,255,255,.9),0 0 12px rgba(255,255,255,.85);
+  --g-o2:#1F7FA8; --g-lie:#C2409F; --g-h2s:#A38A00; --g-co:#6B6470;
+  --lcd:#C5D1B3; --seg:#1A2414;
+  --corps:"Segoe UI",Arial,Helvetica,sans-serif;
+  --titre:"Segoe UI Black","Arial Black","Segoe UI",Arial,sans-serif;
+}
+:root.texte-clair{--sur-fond:#FFFFFF; --ok-txt:#B9DB4E; --vigil-txt:#F3C25C; --alarme-txt:#FF6F63; --lueur:0 0 2px rgba(0,0,0,.7),0 0 12px rgba(0,0,0,.55)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:transparent}
+body{color:var(--encre);font-family:var(--corps)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--encre);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="ok">
+
+<style>
+.scene{position:absolute;left:50%;top:50%;display:flex;align-items:center;gap:72px;padding:0 40px 0 62px}
+.scene.portrait{flex-direction:column;gap:0;padding:14px 30px}
+.scene.portrait .appareil{transform:scale(.8);margin:-62px 0 -52px}
+.scene.solo{padding:0;justify-content:center}
+.scene.solo .panneau{display:none}
+</style>
+
+<main class="scene paysage" id="scene">
+
+<style>
+.appareil{position:relative;width:400px;height:650px;flex:none}
+.anneau{position:absolute;left:50%;top:0;width:84px;height:60px;margin-left:-42px;border:9px solid #2B272E;border-radius:26px 26px 6px 6px;box-shadow:inset 0 2px 0 rgba(255,255,255,.12)}
+.gaine{position:absolute;inset:34px 14px 0;border-radius:58px 58px 70px 70px;background:linear-gradient(170deg,#3A343D,#1B181D);box-shadow:0 14px 26px rgba(40,20,45,.28),inset 0 2px 0 rgba(255,255,255,.14)}
+.coque{position:absolute;inset:11px;border-radius:48px 48px 60px 60px;background:linear-gradient(165deg,#F6CC69 0%,var(--boitier) 36%,#C48A1E 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),inset 0 -14px 26px rgba(90,50,0,.35);padding-top:20px;display:flex;flex-direction:column;align-items:center}
+.appareil.alarme .gaine{animation:secoue .09s linear infinite alternate}
+.appareil::before{content:"";position:absolute;inset:34px 14px 0;border-radius:58px 58px 70px 70px}
+.appareil.alarme::before{animation:lueur .4s steps(1) infinite}
+@keyframes lueur{0%,49%{box-shadow:0 0 30px 6px rgba(240,74,62,.8)}50%,100%{box-shadow:none}}
+@keyframes secoue{from{transform:translate(-2px,1px) rotate(-.5deg)}to{transform:translate(2px,-1px) rotate(.5deg)}}
+
+.voyant{width:236px;height:26px;border-radius:13px;background:#2A1513;border:3px solid #1B181D;display:flex;gap:6px;padding:3px 8px;box-shadow:inset 0 2px 5px #000}
+.voyant i{flex:1;border-radius:8px;background:#4A1F1B}
+.appareil.ok .voyant i:nth-child(2){animation:vie 2s infinite}
+@keyframes vie{0%,8%{background:var(--ok);box-shadow:0 0 14px var(--ok)}9%,100%{background:#4A1F1B;box-shadow:none}}
+.appareil.vigilance .voyant i{animation:pouls .9s ease-in-out infinite}
+@keyframes pouls{50%{background:var(--vigil);box-shadow:0 0 16px var(--vigil)}}
+.appareil.alarme .voyant i{animation:flash .4s steps(1) infinite}
+.appareil.alarme .voyant i:nth-child(2){animation-delay:.2s}
+@keyframes flash{0%,49%{background:#FF4A3D;box-shadow:0 0 26px 6px rgba(255,74,61,.9)}50%,100%{background:#4A1F1B;box-shadow:none}}
+
+.capteurs{display:flex;gap:18px;margin-top:14px}
+.capteur{width:56px;text-align:center;font:700 12px/1 var(--corps);color:#4A3206}
+.capteur b{display:block;position:relative;width:56px;height:56px;border-radius:50%;border:5px solid #1B181D;background:#3B383E radial-gradient(#0B0A0C 1.7px,transparent 1.9px) 0 0/7px 7px;box-shadow:inset 0 3px 8px #000;margin-bottom:5px}
+.capteur b::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid var(--c);opacity:0;animation:aspire 1.6s ease-out infinite}
+.capteur:nth-child(2) b::after{animation-delay:.4s}.capteur:nth-child(3) b::after{animation-delay:.8s}.capteur:nth-child(4) b::after{animation-delay:1.2s}
+@keyframes aspire{0%{transform:scale(.55);opacity:.6}100%{transform:scale(1.25);opacity:0}}
+.capteur.actif b{box-shadow:inset 0 3px 8px #000,0 0 18px 2px var(--c)}
+.capteur.actif b::after{animation-duration:.45s;border-width:5px}
+
+.lcd{width:308px;margin-top:10px;border:8px solid #1B181D;border-radius:16px;background:var(--lcd);color:var(--seg);box-shadow:inset 0 0 22px rgba(0,0,0,.28);overflow:hidden}
+.appareil.vigilance .lcd{background:#E6C568}
+.appareil.alarme .lcd{animation:retro .4s steps(1) infinite}
+@keyframes retro{0%,49%{background:#F4705E}50%,100%{background:var(--lcd)}}
+.lcd-haut{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:700 12px/1 var(--corps);letter-spacing:.06em;border-bottom:1.5px solid rgba(26,36,20,.35);font-variant-numeric:tabular-nums}
+.pile{display:inline-flex;gap:2px;border:1.5px solid currentColor;padding:1.5px;border-radius:2px;position:relative}
+.pile i{width:5px;height:8px;background:currentColor}
+.pile::after{content:"";position:absolute;right:-4.5px;top:2.5px;width:2px;height:6px;background:currentColor}
+.mesure::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:5px;animation:clign .5s steps(1) infinite}
+@keyframes clign{50%{opacity:.15}}
+.lcd-grille{display:grid;grid-template-columns:1fr 1fr}
+.case{height:106px;padding:6px 9px;border-bottom:1.5px solid rgba(26,36,20,.35);display:flex;flex-direction:column}
+.case:nth-child(odd){border-right:1.5px solid rgba(26,36,20,.35)}
+.case-haut{display:flex;justify-content:space-between;align-items:baseline;font:800 18px/20px var(--corps)}
+.case-haut em{font-style:normal;font-size:13px;width:14px;text-align:center}
+.chiffres{height:48px;display:flex;justify-content:flex-end;align-items:flex-end;gap:4px;transform:skewX(-5deg)}
+.d7{height:48px;width:26.7px;flex:none}.v7{height:48px;width:7px;flex:none}
+.d7 polygon,.v7 polygon{fill:rgba(26,36,20,.09)}
+.d7 .on,.v7 .on{fill:currentColor}
+.unite{font:700 11px/14px var(--corps);text-align:right;letter-spacing:.04em}
+.jauge{display:flex;gap:2px;margin-top:4px}
+.jauge i{flex:1;height:7px;background:rgba(26,36,20,.13)}
+.jauge i.on{background:currentColor}
+.jauge i:nth-child(8){margin-right:5px}
+.case.al{animation:inverse .4s steps(1) infinite}
+@keyframes inverse{0%,49%{background:var(--seg);color:#F3F7EA}50%,100%{background:transparent;color:var(--seg)}}
+.lcd-bas{height:30px;display:flex;align-items:center;justify-content:center;font:800 15px/1 var(--corps);letter-spacing:.16em}
+
+.test{margin-top:14px;width:132px;height:44px;border-radius:22px;border:0;background:linear-gradient(#3A343D,#1B181D);color:#F5EFF4;font:800 15px/1 var(--corps);letter-spacing:.14em;cursor:pointer;box-shadow:0 4px 0 #0E0C0F,inset 0 2px 0 rgba(255,255,255,.18)}
+.test:hover{background:linear-gradient(#4A424D,#241F27)}
+.test:active{transform:translateY(3px);box-shadow:0 1px 0 #0E0C0F}
+.hp{display:grid;grid-template-columns:repeat(3,34px);gap:6px 8px;margin-top:18px}
+.hp i{height:5px;border-radius:3px;background:#3A2A08;box-shadow:inset 0 1px 2px #000}
+
+.onde{position:absolute;top:505px;width:60px;height:100px;opacity:0;pointer-events:none}
+.onde.g{left:-34px}.onde.d{right:-34px;transform:scaleX(-1)}
+.onde i{position:absolute;inset:0;border:5px solid transparent;border-left-color:var(--alarme);border-radius:50%}
+.onde i:nth-child(2){inset:-11px}.onde i:nth-child(3){inset:-22px}
+.appareil.alarme .onde{opacity:1}
+.appareil.alarme .onde i{animation:onde .8s ease-out infinite}
+.appareil.alarme .onde i:nth-child(2){animation-delay:.15s}.appareil.alarme .onde i:nth-child(3){animation-delay:.3s}
+@keyframes onde{0%{opacity:0;transform:translateX(16px)}30%{opacity:.9}100%{opacity:0;transform:translateX(-4px)}}
+</style>
+<section class="appareil ok" id="appareil" aria-label="Détecteur 4 gaz animé">
+  <div class="anneau"></div>
+  <div class="gaine"><div class="coque">
+    <div class="voyant" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="capteurs" aria-hidden="true">
+      <span class="capteur" data-g="o2" style="--c:var(--g-o2)"><b></b>O₂</span>
+      <span class="capteur" data-g="lie" style="--c:var(--g-lie)"><b></b>LIE</span>
+      <span class="capteur" data-g="h2s" style="--c:var(--g-h2s)"><b></b>H₂S</span>
+      <span class="capteur" data-g="co" style="--c:var(--g-co)"><b></b>CO</span>
+    </div>
+    <div class="lcd" aria-hidden="true">
+      <div class="lcd-haut"><span class="pile"><i></i><i></i><i></i></span><span class="mesure" id="mesure">MESURE</span><span id="heure">00:00:00</span></div>
+      <div class="lcd-grille">
+        <div class="case" data-g="o2"><div class="case-haut"><span>O₂</span><em></em></div><div class="chiffres"></div><div class="unite">% vol</div><div class="jauge"></div></div>
+        <div class="case" data-g="lie"><div class="case-haut"><span>LIE</span><em></em></div><div class="chiffres"></div><div class="unite">% LIE</div><div class="jauge"></div></div>
+        <div class="case" data-g="h2s"><div class="case-haut"><span>H₂S</span><em></em></div><div class="chiffres"></div><div class="unite">ppm</div><div class="jauge"></div></div>
+        <div class="case" data-g="co"><div class="case-haut"><span>CO</span><em></em></div><div class="chiffres"></div><div class="unite">ppm</div><div class="jauge"></div></div>
+      </div>
+      <div class="lcd-bas" id="lcd-msg">AIR CORRECT</div>
+    </div>
+    <button class="test" id="test" type="button" title="Déclencher une alarme">TEST</button>
+    <div class="hp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div></div>
+  <div class="onde g" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="onde d" aria-hidden="true"><i></i><i></i><i></i></div>
+</section>
+
+<style>
+.panneau{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.scene.portrait .panneau{flex:none;width:660px}
+.puce{align-self:flex-start;background:var(--fives);color:#fff;font:700 14px/1 var(--corps);letter-spacing:.14em;text-transform:uppercase;padding:9px 14px;border-radius:4px}
+.etat{margin:4px 0 0;height:84px;font:900 80px/84px var(--titre);letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap;color:var(--ok-txt);text-shadow:var(--lueur)}
+body.vigilance .etat{color:var(--vigil-txt)}
+body.alarme .etat{color:var(--alarme-txt)}
+.consigne{margin:0;height:68px;font:600 27px/34px var(--corps);text-wrap:balance;color:var(--sur-fond);text-shadow:var(--lueur)}
+.cause{margin:0;min-height:48px;padding:11px 14px;border-left:6px solid var(--c,var(--trait));border-radius:0 6px 6px 0;background:var(--fond-2);font:400 19px/26px var(--corps);color:var(--encre-2)}
+.cause b{color:var(--encre);font-weight:700}
+.courbe{margin:0;background:var(--fond-2);border:1px solid var(--trait);border-radius:8px;padding:10px 12px 8px}
+.courbe figcaption{display:flex;justify-content:space-between;margin-bottom:6px;font:600 13px/16px var(--corps);color:var(--encre-2);letter-spacing:.03em}
+#trace{display:block;width:100%;height:150px}
+.rangee{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rangee>span{font:700 14px/1 var(--corps);color:var(--sur-fond);text-shadow:var(--lueur);min-width:76px}
+.btn{height:42px;padding:0 16px;border-radius:21px;border:1.5px solid var(--trait);background:#FFFFFF;color:var(--encre);font:600 15px/1 var(--corps);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--encre)}
+.btn[aria-pressed="true"]{background:var(--fives);border-color:var(--fives);color:#fff}
+.btn .pt{width:11px;height:11px;border-radius:50%;background:var(--c)}
+.pousse{margin-left:auto}
+.note{margin:0;font:600 13px/18px var(--corps);color:var(--sur-fond);text-shadow:var(--lueur)}
+</style>
+<section class="panneau">
+  <span class="puce">Détecteur 4 gaz · espace confiné</span>
+  <h1 class="etat" id="etat">Air correct</h1>
+  <p class="consigne" id="consigne">Le détecteur mesure en continu, du début à la fin du travail.</p>
+  <p class="cause" id="cause">Rien à signaler.</p>
+  <figure class="courbe">
+    <figcaption><span>Écart de chaque gaz par rapport à son seuil d'alarme</span><span>20 dernières secondes</span></figcaption>
+    <canvas id="trace" role="img" aria-label="Courbes des quatre mesures, comparées au seuil d'alarme"></canvas>
+  </figure>
+  <div class="rangee" id="provoquer">
+    <span>Provoquer</span>
+    <button class="btn" type="button" data-sc="o2b" style="--c:var(--g-o2)"><i class="pt"></i>Manque d'O₂</button>
+    <button class="btn" type="button" data-sc="lie" style="--c:var(--g-lie)"><i class="pt"></i>Explosif (LIE)</button>
+    <button class="btn" type="button" data-sc="h2s" style="--c:var(--g-h2s)"><i class="pt"></i>H₂S</button>
+    <button class="btn" type="button" data-sc="co" style="--c:var(--g-co)"><i class="pt"></i>CO</button>
+  </div>
+  <div class="rangee" id="reglages">
+    <span>Rythme</span>
+    <button class="btn" type="button" data-r="0.6" aria-pressed="false">Posé</button>
+    <button class="btn" type="button" data-r="1" aria-pressed="false">Vif</button>
+    <button class="btn" type="button" data-r="1.6" aria-pressed="true">Très vif</button>
+    <button class="btn pousse" type="button" id="son" aria-pressed="false">Son coupé</button>
+    <button class="btn" type="button" id="pause" aria-pressed="false">Pause</button>
+  </div>
+  <p class="note">Seuils indicatifs : O₂ sous 19,5 % ou au-dessus de 23 %, LIE dès 10 %, H₂S dès 5 ppm, CO dès 20 ppm. Appliquez ceux de la procédure de votre site. Simulation pédagogique, pas un instrument de mesure.</p>
+  <p class="sr" id="annonce" aria-live="polite"></p>
+</section>
+
+</main>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const P=new URLSearchParams(location.search);
+const SOLO=P.get('vue')==='seul';
+if(P.get('texte')==='clair') document.documentElement.classList.add('texte-clair');
+let rythme=({'1':0.6,'2':1,'3':1.6})[P.get('rythme')]||1.6;
+
+/* ---------- Mise à l'échelle de la scène dans le cadre ---------- */
+const scene=$('#scene');
+function cadre(){
+  const W=innerWidth,H=innerHeight, paysage=W/H>=1.15;
+  const SW=SOLO?520:paysage?1280:720, SH=SOLO?730:paysage?720:1210;
+  scene.className='scene '+(SOLO?'solo':paysage?'paysage':'portrait');
+  scene.style.width=SW+'px'; scene.style.height=SH+'px';
+  scene.style.transform='translate(-50%,-50%) scale('+Math.min(W/SW,H/SH)+')';
+}
+
+/* ---------- Gaz, seuils, scénarios ---------- */
+const GAZ=['o2','lie','h2s','co'];
+const G={o2:{nom:'O₂',base:20.9,dec:1,coul:'#1F7FA8'},lie:{nom:'LIE',base:0,dec:0,coul:'#C2409F'},h2s:{nom:'H₂S',base:0,dec:0,coul:'#A38A00'},co:{nom:'CO',base:0,dec:0,coul:'#6B6470'}};
+const enAlarme={o2:v=>v<19.5||v>23, lie:v=>v>=10, h2s:v=>v>=5, co:v=>v>=20};
+/* écart : 0 = air normal, 1 = seuil d'alarme */
+const ecart={o2:v=>v<20.9?(20.9-v)/1.4:(v-20.9)/2.1, lie:v=>v/10, h2s:v=>v/5, co:v=>v/20};
+const SC=[
+ {id:'h2s',g:'h2s',txt:"Boues remuées : de l'H₂S se libère.",cibles:{h2s:[14,38]}},
+ {id:'o2b',g:'o2',txt:"Azote d'inertage : l'oxygène chute.",cibles:{o2:[15.8,17.6]}},
+ {id:'co',g:'co',txt:"Groupe électrogène trop près : le CO entre.",cibles:{co:[55,140]}},
+ {id:'lie',g:'lie',txt:"Vapeurs de solvant : l'atmosphère devient explosive.",cibles:{lie:[16,34]}},
+ {id:'o2h',g:'o2',txt:"Fuite d'oxygène : l'air s'enrichit, tout s'enflamme plus vite.",cibles:{o2:[23.9,25.2]}},
+ {id:'poche',g:'h2s',txt:"Poche de gaz percée : montée brutale.",cibles:{h2s:[40,95],lie:[11,19],o2:[18.7,19.2]},brutal:true}
+];
+let sac=[];
+function prochain(){ if(!sac.length){sac=SC.slice().sort(()=>Math.random()-.5);} return sac.pop(); }
+
+/* ---------- Simulation ---------- */
+const vrai={o2:20.9,lie:0,h2s:0,co:0}, aff={o2:20.9,lie:0,h2s:0,co:0}, avant={o2:20.9,lie:0,h2s:0,co:0};
+let phase='calme', tPhase=0, duree=1.2, sc=null, pics={}, leurre=null, horloge=0, apres=false, tApres=0;
+function lance(s){ sc=s; phase='monte'; tPhase=0; duree=s.brutal?1.0:2.3; pics={}; apres=false; leurre=null;
+  for(const g in s.cibles){const c=s.cibles[g]; pics[g]=c[0]+Math.random()*(c[1]-c[0]);} majTexte(true); }
+const lisse=x=>x<0?0:x>1?1:x*x*(3-2*x);
+function avance(dt){
+  horloge+=dt; tPhase+=dt;
+  if(phase==='calme'){ if(tPhase>=duree) lance(prochain()); }
+  else if(tPhase>=duree){
+    tPhase=0;
+    if(phase==='monte'){phase='tient';duree=2.6;}
+    else if(phase==='tient'){phase='descend';duree=1.9;}
+    else{phase='calme';duree=2.4+Math.random()*1.0;sc=null;
+      leurre=Math.random()<.6?{g:['lie','h2s','co'][Math.random()*3|0],amp:0}:null;
+      if(leurre) leurre.amp=({lie:10,h2s:5,co:20})[leurre.g]*(.3+Math.random()*.4);
+      majTexte(true);}
+  }
+  for(const g of GAZ){
+    let c=G[g].base;
+    if(sc&&pics[g]!==undefined){
+      const k=phase==='monte'?lisse(tPhase/duree):phase==='tient'?1+.07*Math.sin(horloge*5.3):phase==='descend'?1-lisse(tPhase/duree):0;
+      c=G[g].base+(pics[g]-G[g].base)*k;
+    }else if(leurre&&leurre.g===g&&phase==='calme'){ c=leurre.amp*Math.sin(Math.PI*Math.min(1,tPhase/duree)); }
+    vrai[g]+=(c-vrai[g])*Math.min(1,dt*9);
+  }
+  if(apres&&phase==='calme'&&tPhase>.9){apres=false;majTexte(true);}
+}
+
+/* ---------- Écran LCD à segments ---------- */
+const Hs=y=>`4.6,${y} 6.3,${y-1.9} 13.7,${y-1.9} 15.4,${y} 13.7,${y+1.9} 6.3,${y+1.9}`;
+const Vs=(x,y)=>`${x},${y-6.9} ${x+1.9},${y-5.2} ${x+1.9},${y+5.2} ${x},${y+6.9} ${x-1.9},${y+5.2} ${x-1.9},${y-5.2}`;
+const SEG={a:Hs(2.4),g:Hs(18),d:Hs(33.6),f:Vs(3.4,10.2),b:Vs(16.6,10.2),e:Vs(3.4,25.8),c:Vs(16.6,25.8)};
+const CH={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgecd','7':'abc','8':'abcdefg','9':'abcdfg','-':'g',' ':''};
+const d7='<svg class="d7" viewBox="0 0 20 36">'+Object.keys(SEG).map(k=>`<polygon data-s="${k}" points="${SEG[k]}"/>`).join('')+'</svg>';
+const v7='<svg class="v7" viewBox="0 0 6 36"><polygon points="1.4,30 5.4,30 3.6,36 .4,36"/></svg>';
+const cases={};
+$$('.case').forEach(c=>{
+  const g=c.dataset.g;
+  c.querySelector('.chiffres').innerHTML=g==='o2'?d7+d7+v7+d7:d7+d7+d7;
+  c.querySelector('.jauge').innerHTML='<i></i>'.repeat(10);
+  cases[g]={el:c,chiffres:[...c.querySelectorAll('.d7')],virgule:c.querySelector('.v7 polygon'),fleche:c.querySelector('em'),jauge:[...c.querySelectorAll('.jauge i')],texte:''};
+  if(cases[g].virgule) cases[g].virgule.classList.add('on');
+});
+function ecrit(g,v){
+  const k=cases[g], t=(g==='o2'?v.toFixed(1).replace('.',''):String(Math.round(v))).padStart(3,' ').slice(-3);
+  if(t===k.texte) return; k.texte=t;
+  k.chiffres.forEach((svg,i)=>{const on=CH[t[i]]||''; for(const p of svg.children) p.classList.toggle('on',on.includes(p.dataset.s));});
+}
+
+/* ---------- Affichage (10 fois par seconde) ---------- */
+const appareil=$('#appareil'), capteurs={}; $$('.capteur').forEach(c=>capteurs[c.dataset.g]=c);
+const etatEl=$('#etat'), consigneEl=$('#consigne'), causeEl=$('#cause'), lcdMsg=$('#lcd-msg'), annonce=$('#annonce');
+let niveau=0, nivAvant=-1, alarmes=[], bruit=0;
+const hist={o2:[],lie:[],h2s:[],co:[]}, NH=200;
+function affiche(){
+  bruit+=.37; niveau=0; alarmes=[];
+  for(const g of GAZ){
+    let v=vrai[g];
+    if(g==='o2') v+=.05*Math.sin(bruit*1.7)+.04*(Math.random()-.5);
+    else v+=v*.04*Math.sin(bruit*2.3)+(v<.4&&Math.random()<.015?1:0);
+    v=Math.max(0,+v.toFixed(G[g].dec)); aff[g]=v;
+    const n=ecart[g](v), al=enAlarme[g](v), niv=al?2:n>=.4?1:0;
+    if(al) alarmes.push(G[g].nom); if(niv>niveau) niveau=niv;
+    ecrit(g,v);
+    const k=cases[g], lit=Math.min(10,Math.round(Math.min(n,1.25)*8));
+    k.jauge.forEach((s,i)=>s.classList.toggle('on',i<lit));
+    const d=v-avant[g], eps=g==='o2'?.15:Math.max(1,v*.06);
+    k.fleche.textContent=d>eps?'▲':d<-eps?'▼':''; avant[g]+=(v-avant[g])*.35;
+    k.el.classList.toggle('al',al); capteurs[g].classList.toggle('actif',niv>0);
+    hist[g].push(n); if(hist[g].length>NH) hist[g].shift();
+  }
+  if(nivAvant===2&&niveau<2){apres=true;tApres=0;}
+  if(niveau!==nivAvant){nivAvant=niveau;majTexte(false);}
+  else if(niveau===2) lcdMsg.textContent='ALARME '+alarmes.join(' ');
+  const h=new Date(); $('#heure').textContent=[h.getHours(),h.getMinutes(),h.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function majTexte(){
+  const cls=niveau===2?'alarme':(niveau===1||apres)?'vigilance':'ok';
+  appareil.className='appareil '+cls; document.body.className=cls;
+  let e,c,l;
+  if(niveau===2){e='Alarme';c='On sort tout de suite, sans finir son geste.';l='ALARME '+alarmes.join(' ');}
+  else if(apres){e='On ventile';c="On ne retourne au fond qu'après ventilation et nouvelle mesure.";l='VENTILER';}
+  else if(niveau===1){e='Ça monte';c="On surveille l'écran de près, prêt à sortir.";l='SURVEILLER';}
+  else{e='Air correct';c='Le détecteur mesure en continu, du début à la fin du travail.';l='AIR CORRECT';}
+  if(etatEl.textContent!==e){etatEl.textContent=e; annonce.textContent=e+'. '+c;}
+  consigneEl.textContent=c; lcdMsg.textContent=l;
+  if(sc){causeEl.innerHTML='<b>Cause :</b> '+sc.txt; causeEl.style.setProperty('--c',G[sc.g].coul);}
+  else if(leurre&&niveau<2&&!apres){causeEl.textContent='Une valeur bouge mais reste sous le seuil : pas d\'alarme.'; causeEl.style.setProperty('--c',G[leurre.g].coul);}
+  else{causeEl.textContent=apres?'La source est coupée, les valeurs redescendent.':'Rien à signaler.'; causeEl.style.removeProperty('--c');}
+}
+
+/* ---------- Courbe d'écart au seuil ---------- */
+const tr=$('#trace'), cx=tr.getContext('2d'), TW=714, TH=150; tr.width=TW*2; tr.height=TH*2; cx.scale(2,2);
+const MAXN=20, Y=n=>TH-12-Math.sqrt(Math.min(Math.max(n,0),MAXN)/MAXN)*(TH-22), X=i=>i/(NH-1)*(TW-14);
+function trace(){
+  cx.clearRect(0,0,TW,TH);
+  cx.fillStyle='rgba(240,74,62,.11)'; cx.fillRect(0,10,TW,Y(1)-10);
+  cx.strokeStyle='rgba(36,26,39,.28)'; cx.lineWidth=1; cx.beginPath(); cx.moveTo(0,Y(0)); cx.lineTo(TW,Y(0)); cx.stroke();
+  cx.strokeStyle='#D4281C'; cx.lineWidth=1.5; cx.setLineDash([7,6]); cx.beginPath(); cx.moveTo(0,Y(1)); cx.lineTo(TW,Y(1)); cx.stroke(); cx.setLineDash([]);
+  cx.font='600 12px "Segoe UI",Arial,sans-serif';
+  cx.strokeStyle='rgba(36,26,39,.13)'; cx.lineWidth=1; cx.fillStyle='rgba(36,26,39,.62)';
+  [5,20].forEach(k=>{cx.beginPath(); cx.moveTo(0,Y(k)); cx.lineTo(TW,Y(k)); cx.stroke(); cx.fillText(k+' × le seuil',8,k===20?Y(k)+13:Y(k)-5);});
+  cx.fillStyle='#B3261E'; cx.fillText("Seuil d'alarme",8,Y(1)-6);
+  cx.fillStyle='#5E5261'; cx.fillText('Air normal',8,Y(0)-5);
+  cx.lineJoin='round'; cx.lineCap='round';
+  for(const g of GAZ){
+    const h=hist[g]; if(h.length<2) continue; const off=NH-h.length;
+    cx.strokeStyle=G[g].coul; cx.lineWidth=2.5; cx.beginPath();
+    h.forEach((n,i)=>{const x=X(i+off),y=Y(n); i?cx.lineTo(x,y):cx.moveTo(x,y);}); cx.stroke();
+    const n=h[h.length-1]; cx.fillStyle=G[g].coul; cx.beginPath(); cx.arc(X(NH-1),Y(n),n>.15?5:3,0,7); cx.fill();
+  }
+}
+
+/* ---------- Son ---------- */
+let ac=null, sonOn=false, tBip=0, alt=false;
+function bip(f,d,v){ if(!sonOn||!ac) return; try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime; o.type='square'; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+d);}catch(e){} }
+function sons(dt){ tBip+=dt;
+  if(niveau===2){ if(tBip>=.2){tBip=0; alt=!alt; bip(alt?3000:2400,.13,.06);} }
+  else if(niveau===1){ if(tBip>=.8){tBip=0; bip(1500,.05,.03);} }
+}
+
+/* ---------- Commandes ---------- */
+let enPause=false;
+$('#test').addEventListener('click',()=>{ if(!enPause) lance(prochain()); });
+$$('#provoquer .btn').forEach(b=>b.addEventListener('click',()=>{ if(enPause) bascule(); lance(SC.find(s=>s.id===b.dataset.sc)); }));
+const btnR=$$('#reglages [data-r]');
+function choisit(r){ rythme=r; btnR.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.r===r))); }
+btnR.forEach(b=>b.addEventListener('click',()=>choisit(+b.dataset.r))); choisit(rythme);
+$('#son').addEventListener('click',e=>{
+  sonOn=!sonOn;
+  if(sonOn){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(err){ sonOn=false; } }
+  e.currentTarget.setAttribute('aria-pressed',String(sonOn)); e.currentTarget.textContent=sonOn?'Son activé':'Son coupé';
+});
+function bascule(){ enPause=!enPause; const b=$('#pause'); b.setAttribute('aria-pressed',String(enPause)); b.textContent=enPause?'Reprendre':'Pause'; $('#mesure').textContent=enPause?'PAUSE':'MESURE'; }
+$('#pause').addEventListener('click',bascule);
+
+/* ---------- Boucle ---------- */
+let dernier=performance.now(), tAff=1;
+function boucle(t){
+  const dt=Math.min(.1,(t-dernier)/1000); dernier=t;
+  if(!enPause){ avance(dt*rythme); tAff+=dt; if(tAff>=.1){tAff=0; affiche();} sons(dt); trace(); }
+  requestAnimationFrame(boucle);
+}
+addEventListener('resize',cadre); cadre(); affiche(); majTexte(); trace();
+requestAnimationFrame(boucle);
+})();
+</script>
+</body>
+</html>
